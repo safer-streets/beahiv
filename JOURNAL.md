@@ -7,6 +7,33 @@ Write the entry as part of the change, not after the fact.
 
 <!-- New entries go directly below this line. -->
 
+## Package metadata and publish workflow for the PyPI beta
+
+- **Why** — the package had no readme, licence, author or links in its metadata, so its PyPI page
+  would have been blank; and a manual run of the publish workflow would have published.
+- **What**:
+  - [pyproject.toml](pyproject.toml): `readme`, `license`, `authors`, `keywords`, `classifiers` and
+    `[project.urls]` (Documentation is the README, Changelog is this file).
+  - [.github/workflows/publish.yml](.github/workflows/publish.yml): the publish step only runs on a
+    tag push, so `workflow_dispatch` builds without publishing, as its comment says.
+- **Design decisions**:
+  - The condition is `github.event_name == 'push'`, not a check for a tag ref, because a manual run
+    can be started from a tag and would pass that check.
+  - Wheel only, no sdist: beahiv is pure Python, so the one `py3-none-any` wheel installs
+    everywhere. An sdist was tried and dropped as not worth the extra config.
+- **Follow-ups** — the README's relative link to SKILL.md won't work on PyPI, and the publish job
+  doesn't run the tests or check the tag against the package version.
+
+## Fix `test_cell_polygons_matches_scalar_cell_polygon`
+
+- **Why** — it failed with `TypeError: pytest.approx() does not support nested data structures`: it
+  passed `approx` a list of `(x, y)` tuples. pytest 9.1.1 accepted that but silently compared the
+  tuples exactly; 9.2.0 (the `uv.lock` bump) raises.
+- **What** — [tests/test_geometry.py](tests/test_geometry.py): compares the vertex lists with plain
+  `==`. No library change.
+- **Design decisions** — exact rather than a per-coordinate `approx`, because `_hexagons` promises
+  `cell_polygon`'s vertices to the bit, and a tolerance would hide a break in that.
+
 ## Vectorised `polyfill`; README "Technical details" (OSTN15, equal-area)
 
 - **Why** — follows up the review below: document findings 1 and 2, and fix 4 (`polyfill` at ~20µs a cell).

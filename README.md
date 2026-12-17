@@ -22,7 +22,6 @@ or the Channel Islands).
   baked straight into the bits, not values looked up from a table, so
   neither is fixed by the format itself.
 
-
 ## Philosophy
 
 BEAHIV intentionally rejects the compromises made by global spherical hex
@@ -85,7 +84,7 @@ is already in EPSG:27700 and the analysis never leaves Great Britain.
 ## Install
 
 ```bash
-uv sync
+uv add beahiv  # or pip install beahiv
 ```
 
 Dependencies are `numpy`, `pyproj`, and `shapely`. `polyfill` (see below)
