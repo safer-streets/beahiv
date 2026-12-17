@@ -9,7 +9,6 @@ Python-level loop dominates and numpy vectorisation matters.
 from collections.abc import Sequence
 from operator import index
 from typing import SupportsIndex
-from warnings import deprecated
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -276,22 +275,6 @@ def lonlat_to_cell_batch(
     return cell_ids
 
 
-@deprecated(
-    "latlon_to_cell_batch(lats, lons, ...) is deprecated; use lonlat_to_cell_batch(lons, lats, ...) "
-    "-- note the argument order"
-)
-def latlon_to_cell_batch(
-    lats: ArrayLike,
-    lons: ArrayLike,
-    *,
-    size: int,
-    measure: Measure = Measure.EDGE_LENGTH,
-    orientation: Orientation = Orientation.FLAT,
-) -> np.ndarray:
-    """Deprecated: use `lonlat_to_cell_batch(lons, lats, ...)` -- note the swapped argument order."""
-    return lonlat_to_cell_batch(lons, lats, size=size, measure=measure, orientation=orientation)
-
-
 def bng_to_cell_batch(
     x: ArrayLike,
     y: ArrayLike,
@@ -373,10 +356,3 @@ def cell_to_lonlat_batch(cell_ids: CellIdsLike) -> tuple[np.ndarray, np.ndarray]
     if np.any(valid):
         lon[valid], lat[valid] = _TO_WGS84.transform(x[valid], y[valid])
     return lon, lat
-
-
-@deprecated("cell_to_latlon_batch is deprecated; use cell_to_lonlat_batch, which returns (lon, lat)")
-def cell_to_latlon_batch(cell_ids: CellIdsLike) -> tuple[np.ndarray, np.ndarray]:
-    """Deprecated: use `cell_to_lonlat_batch`, which returns (lon, lat) -- the reverse of this."""
-    lon, lat = cell_to_lonlat_batch(cell_ids)
-    return lat, lon

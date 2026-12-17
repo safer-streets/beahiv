@@ -12,9 +12,6 @@ from beahiv.skill_cli import install, main, remove, skill_dir
 
 _PACKAGED = (files("beahiv") / "skill" / "SKILL.md").read_bytes()
 
-# Deprecated spellings the skill deliberately steers away from rather than documenting.
-_DEPRECATED = {"latlon_to_cell"}
-
 
 def test_skill_dir_is_under_root_skills():
     assert skill_dir(Path(".claude")) == Path(".claude/skills/beahiv")
@@ -110,6 +107,6 @@ def test_skill_has_frontmatter_naming_it():
 def test_skill_mentions_every_public_callable():
     """Keeps the skill in step with `__all__`: a new public function fails here until documented."""
     text = _PACKAGED.decode()
-    public = {name for name in beahiv.__all__ if callable(getattr(beahiv, name))} - _DEPRECATED
+    public = {name for name in beahiv.__all__ if callable(getattr(beahiv, name))}
     missing = sorted(name for name in public if not re.search(rf"\b{name}\b", text))
     assert missing == []

@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 from shapely import Point
 
-import beahiv
 from beahiv import Measure, Orientation, bng_to_cell, cell_polygon, centroid, centroids, decode, lonlat_to_cell
 
 from ._sizes import random_size
@@ -228,18 +227,12 @@ def test_size_cannot_be_passed_positionally(fn):
         fn(-0.1, 51.5, 100)
 
 
-# --- deprecated lat-first spellings ------------------------------------------------------------
-
-
-def test_deprecated_latlon_to_cell_warns_and_takes_lat_first():
-    with pytest.deprecated_call(match="lonlat_to_cell"):
-        old = beahiv.latlon_to_cell(51.5074, -0.1278, size=500, measure=Measure.EDGE_LENGTH)  # ty: ignore[deprecated] -- the deprecated call is the point
-    assert old == lonlat_to_cell(-0.1278, 51.5074, size=500, measure=Measure.EDGE_LENGTH)
-    with pytest.deprecated_call():
-        old = beahiv.latlon_to_cell([51.5074, 55.9533], [-0.1278, -3.1883], size=500, measure=Measure.EDGE_LENGTH)  # ty: ignore[deprecated] -- the deprecated call is the point
-    assert np.array_equal(
-        old, lonlat_to_cell([-0.1278, -3.1883], [51.5074, 55.9533], size=500, measure=Measure.EDGE_LENGTH)
-    )
+def test_lonlat_to_cell_takes_lon_first_for_scalars_and_arrays():
+    lons, lats = [-0.1278, -3.1883], [51.5074, 55.9533]
+    array_ids = lonlat_to_cell(lons, lats, size=500, measure=Measure.EDGE_LENGTH)
+    for cell_id, lon, lat in zip(array_ids, lons, lats, strict=True):
+        assert cell_id == lonlat_to_cell(lon, lat, size=500, measure=Measure.EDGE_LENGTH)
+        assert centroid(cell_id, lonlat=True).coords[0] == pytest.approx((lon, lat), abs=0.01)
 
 
 def test_lonlat_is_keyword_only():

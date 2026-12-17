@@ -7,6 +7,18 @@ Write the entry as part of the change, not after the fact.
 
 <!-- New entries go directly below this line. -->
 
+## Remove the deprecated lat-first functions
+
+- **Why** — `1.0.0b1` is the first PyPI release, so there are no PyPI users to migrate, and the beta
+  should test the API that 1.0.0 will freeze.
+- **What**:
+  - Removed `latlon_to_cell` ([geo.py](src/beahiv/geo.py) and the top-level export),
+    `latlon_to_cell_batch` and `cell_to_latlon_batch` ([batch.py](src/beahiv/batch.py)).
+  - [tests/test_geo.py](tests/test_geo.py), [tests/test_batch.py](tests/test_batch.py): the three
+    deprecation tests now check the `lonlat` functions take and return lon first.
+    [tests/test_skill_cli.py](tests/test_skill_cli.py): dropped the `_DEPRECATED` exception.
+  - README, AGENTS.md and SKILL.md updated. SKILL.md keeps a line on moving off the old names.
+
 ## Package metadata and publish workflow for the PyPI beta
 
 - **Why** — the package had no readme, licence, author or links in its metadata, so its PyPI page

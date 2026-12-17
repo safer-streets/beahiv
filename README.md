@@ -151,14 +151,9 @@ tuples (`batch.cell_to_lonlat_batch`), and Shapely points (`Point(lon, lat)`).
 This is the shapely/GeoJSON convention and pyproj's `always_xy` order, and
 the same x-then-y order as EPSG:27700's `(x, y)`.
 
-`latlon_to_cell`, `batch.latlon_to_cell_batch` and `batch.cell_to_latlon_batch`
-are the old lat-first spellings. They still work but are marked
-`@deprecated`: they emit a `DeprecationWarning`, and type checkers flag
-them. `centroid`/`centroids` take `lonlat=`; their old `latlon=` keyword
-has been removed and now raises `TypeError`. Swapping the
-order is caught rather than silent: GB's latitude and longitude ranges
-don't overlap, so lat/lon passed the wrong way round fails the
-area-of-use check.
+Swapping the order is caught rather than silent: GB's latitude and
+longitude ranges don't overlap, so lat/lon passed the wrong way round
+fails the area-of-use check.
 
 ### Cell size
 
@@ -790,7 +785,6 @@ Property tests cover:
 | `Orientation` | `POINTY` / `FLAT` (the default) — two different lattices, not a relabelling; never mix their ids |
 | `INVALID_CELL_ID` | The all-zero sentinel emitted for missing input — scalar `decode` raises for it; the batch functions give a missing value |
 | `lonlat_to_cell(lon, lat, *, size, measure, orientation)` | WGS84 → cell id (scalar, array-like, or pyarrow). Raises outside EPSG:27700's area of use (lon −9.01–2.01, lat 49.75–61.01) |
-| `latlon_to_cell(lat, lon, *, size, measure, orientation)` | Deprecated lat-first spelling of `lonlat_to_cell` |
 | `bng_to_cell(x, y, *, size, measure, orientation)` | EPSG:27700 → cell id, no WGS84 round trip (scalar, array-like, or pyarrow). No bounds check: any (x, y) within the bit budget encodes |
 | `point_to_cell(points, *, size, measure, orientation, lonlat=None)` | Shapely point(s) — a `Point`, or a geopandas `GeoDataFrame`/`GeoSeries` — → cell id(s). EPSG:27700, or WGS84 `Point(lon, lat)` via a declared EPSG:4326 or `lonlat=True` |
 | `centroid(cell_id, *, lonlat=False)` | Cell centre as a Shapely `Point` — EPSG:27700 (default), or WGS84 as `Point(lon, lat)` (`lonlat=True`) |
