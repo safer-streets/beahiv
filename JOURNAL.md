@@ -7,6 +7,33 @@ Write the entry as part of the change, not after the fact.
 
 <!-- New entries go directly below this line. -->
 
+## README: matrix form of the BNG → axial map
+
+- **Why** — the "Technical details" section had a started-but-empty "Indexing" subsection; the
+  user asked for the (X, Y) → (q, r) relation as matrix equations.
+- **What** — [README.md](README.md) "Indexing": per-orientation matrices giving $(q_f, r_f)$ from
+  $(X - X_0, Y - Y_0)$, plus a step-by-step account of cube rounding and why rounding q, r
+  separately is wrong. Docs only.
+  Then a de-duplication pass over the README:
+  - "Axial coordinates and orientation" no longer repeats the formulas as code; it links to
+    "Indexing", which is now the one place they live.
+  - "Size and measure" links to "Cell size" rather than restating the size rules; the Bulk
+    operations float-id paragraph links to "Why 52 bits"; a `get_parents` example comment no longer
+    repeats the prose below it.
+  - Stale bits fixed: `side_length=` → `size=` (timing table, pyarrow UDF note, whose quoted
+    `TypeError` text was also out of date), the Testing round-trip line (keyword-only `encode`,
+    measures), the DuckDB example's missing `import beahiv as bh` and undefined `size`, and the
+    "Versatile" bullet (the q/r offsets are constants, not parameters).
+  - New "Technical details → Size encoding": the 12-bit size field as a formula, a table of
+    exponent ranges/steps, worked examples, and why binary keeps 2x/0.5x valid. The terse "Size."
+    paragraph under Cell identifiers now links to it. Examples and claims checked against
+    `pack_size`/`unpack_size`.
+- **Design decisions** — written as the inverse (q, r from X, Y) as asked, with the forward map
+  ($3sM^{-1}$) below it. Matrices factor out $1/(3s)$ so the entries are small integers and $\sqrt3$.
+- **Follow-ups** — overlap left alone: the intro, Philosophy, Design goals and "Why not H3?" all
+  make the local-not-global case; "polyfill is the only point-in-polygon query" appears in Install
+  and the polyfill section, and Design goals' "no point-in-polygon queries" slightly contradicts it.
+
 ## Remove the deprecated lat-first functions
 
 - **Why** — `1.0.0b1` is the first PyPI release, so there are no PyPI users to migrate, and the beta

@@ -18,9 +18,9 @@ or the Channel Islands).
 - **Index** — O(1) coordinate → cell, O(1) neighbour, O(1) distance,
   with cell coordinates offset-biased directly into the id
   (`q_enc = q + Q_OFFSET`) so decoding needs no lookup table.
-- **Versatile** — side length and the q/r offset are both parameters
-  baked straight into the bits, not values looked up from a table, so
-  neither is fixed by the format itself.
+- **Versatile** — size, orientation and measure are fields in the id
+  itself, not entries in a fixed resolution table, so any of 4,093 sizes
+  from 3 m to 65 km works in either orientation.
 
 ## Philosophy
 
@@ -222,8 +222,8 @@ config like any other argument. A plain `0`/`1` is refused rather than
 converted: `Measure` and `Orientation` are both 0/1 enums, so converting would
 let `measure=Orientation.FLAT` through as `EDGE_TO_EDGE` without a word.
 
-Either way the stored size follows the same rules (whole metres, 3 m to
-65,472 m, 10 significant bits above 1,023 m), and which one it measures is recorded in the cell id
+Either way the stored size follows the rules in [Cell size](#cell-size),
+and which one it measures is recorded in the cell id
 itself (the measure bit, below) — so everything downstream of an id
 (`decode`, geometry, neighbours, hierarchy) needs no size arguments at all,
 and an edge-to-edge cell's relatives are edge-to-edge cells. `CellIndex`
@@ -268,7 +268,7 @@ a factor of two:
 
 ```python
 beahiv.get_parents(beahiv.encode(3, -6, size=100))  # the 2 straddled 200m cells
-beahiv.get_parents(cell_id)  # 1 -- an even-q/r cell lies wholly inside its same-centroid parent
+beahiv.get_parents(cell_id)  # 1 -- q and r are both even
 beahiv.get_children(cell_id)  # 7 x 50m: the same-centroid child, plus its k_ring of 1
 ```
 
@@ -307,25 +307,17 @@ a `side_length` (metres) and an `orientation`:
 - **FLAT** — POINTY rotated 30°: a vertex points left/right, top/bottom
   edges are horizontal.
 
-```python
-x = x0 + side_length * sqrt(3) * (q + r / 2)  # POINTY
-y = y0 + 1.5 * side_length * r
+A cell's centre is a linear function of `(q, r)`. Going the other way, a
+point maps to a cell by the inverse map followed by cube-coordinate
+rounding, which gives every point exactly one cell, with no ambiguity at
+cell boundaries. The equations are in [Indexing](#indexing).
 
-x = x0 + 1.5 * side_length * q  # FLAT
-y = y0 + side_length * sqrt(3) * (r + q / 2)
-```
-
-`side_length` here is the geometric one (`size / sqrt(3)` for an
-`EDGE_TO_EDGE` cell). `(x0, y0)` is the grid origin — the EPSG:27700 point
-axial `(0, 0)` centres on, shared by every size, orientation and measure.
-It is `ORIGIN_X`/`ORIGIN_Y` in `coords.py`, the single place it is defined
+Every grid, whatever its size, orientation and measure, centres axial
+`(0, 0)` on the same EPSG:27700 point, the grid origin. It is
+`ORIGIN_X`/`ORIGIN_Y` in `coords.py`, the single place it is defined
 for both the scalar and batch paths. It is *not* stored in
 cell ids, so changing it re-maps every existing id to a different place:
 ids are only comparable between builds that agree on it.
-
-Cartesian → axial is the inverse of these formulas followed by standard
-cube-coordinate rounding — this is what guarantees an exact, deterministic
-cell for every point, with no ambiguity at cell boundaries.
 
 ### Cell identifiers
 
@@ -360,11 +352,9 @@ than ignoring it — that strictness is what keeps the bit free to be given a
 meaning later, since a decoder that quietly masked unknown bits off could
 never start honouring one.
 
-**Size.** A tiny binary float, as in IEEE 754. Exponent 0 stores the
-mantissa as-is (0–511 m). Exponent `e` ≥ 1 stores `(512 + mantissa) << (e - 1)`,
-a 10-bit significand with an implicit leading bit. Each size has exactly one
-encoding and every field value is a size, so the only invalid size fields are
-those below the 3 m minimum.
+**Size.** A tiny binary float, as in IEEE 754: a 3-bit exponent and a 9-bit
+mantissa. See [Size encoding](#size-encoding) for the format, the valid
+sizes and examples.
 
 **q/r.** 19 bits each, stored with an offset (`Q_OFFSET`, `R_OFFSET`) so both
 fields decode with plain arithmetic and no sign handling. The offsets aren't
@@ -474,11 +464,10 @@ Only the scalar functions (`decode`, `cell_polygon`, `centroid`, ...) still
 raise for a bad id. Mixing grids still raises in the batch functions too:
 that is a mistake in the call, not a gap in the data.
 
-A float column of ids is fine. Every id is below `2**52`, so one that has
-been through a float64 (an `int64` column that gained a `NaN`, a JSON number)
-is still exact, and decodes to the right cell. `NaN` is a missing row. A float
-that can't be an id (non-integral, infinite, or `2**53` or above) is treated as
-invalid like any other bad row.
+A float column of ids is fine: ids survive float64 exactly (see "Why 52
+bits" under [Cell identifiers](#cell-identifiers)). `NaN` is a missing row,
+and a float that can't be an id (non-integral, infinite, or `2**53` or above)
+is treated as invalid like any other bad row.
 
 The scalar functions take numpy integers as well as `int`, so a single id
 picked out of a batch result (or read from a pandas column, or a DuckDB
@@ -527,12 +516,12 @@ con.create_function(
 )
 ```
 
-Note `side_length` is closed over rather than declared as a UDF parameter.
+Note `size` is closed over rather than declared as a UDF parameter.
 Under `type="arrow"` *every* declared parameter arrives as a `ChunkedArray`,
 including one that is a constant at every call site, and `bng_to_cell` wants
-a scalar `side_length` — passing the array raises `TypeError: '<=' not
-supported between instances of 'int' and 'pyarrow.lib.ChunkedArray'` from the
-range check. Take x/y as parameters and bind the grid into the function.
+a scalar `size` — passing the array raises `TypeError: 'pyarrow.lib.ChunkedArray'
+object cannot be interpreted as an integer`. Take x/y as parameters and bind
+the grid into the function.
 
 pyarrow is **not** a runtime dependency: the import happens lazily, on a
 branch only reachable when the caller has already handed us a pyarrow
@@ -564,8 +553,8 @@ points:
 
 | | |
 | --- | --- |
-| `point_to_cell(gdf, side_length=202)` | 50 ms |
-| `bng_to_cell(gdf.geometry.x, gdf.geometry.y, side_length=202)` | 89 ms |
+| `point_to_cell(gdf, size=202)` | 50 ms |
+| `bng_to_cell(gdf.geometry.x, gdf.geometry.y, size=202)` | 89 ms |
 
 Missing (`None`) and empty points encode to `INVALID_CELL_ID`, as NaN
 coordinates do elsewhere. A non-point geometry raises rather than
@@ -667,8 +656,10 @@ import duckdb
 from duckdb.sqltypes import BIGINT, BLOB, DOUBLE, VARCHAR
 import shapely
 
+import beahiv as bh
 
 GEOMETRY = duckdb.type("GEOMETRY")
+size = 350  # the grid bh_point_to_cell binds
 
 con = duckdb.connect(...)
 con.execute("INSTALL spatial;LOAD spatial;")
@@ -764,9 +755,10 @@ uv run pytest
 
 Property tests cover:
 
-- **Round trip** — `decode(encode(q, r, s, o)) == (q, r, s, o)` for random
-  and boundary coordinates, including the corners of the National Grid box
-  at the 3 m minimum, in both orientations.
+- **Round trip** — `decode(encode(q, r, size=s, measure=m, orientation=o))`
+  gives back `(q, r, s, m, o)` for random and boundary coordinates, including
+  the corners of the National Grid box at the smallest size, in both
+  orientations and both measures.
 - **Float exactness** — every id survives `int(float(id))` unchanged,
   including the largest the fields allow.
 - **Neighbour symmetry** — if B is a neighbour of A, A is a neighbour of B.
@@ -804,6 +796,95 @@ Property tests cover:
 | `resize_cell(cell_id, *, size, measure=None, orientation=None, predicate)` | Every `size` cell id covering `cell_id`'s hexagon -- smaller or larger than its own; `measure`/`orientation` default to the cell's |
 
 ## Technical details
+
+### Indexing
+
+The $q, r$ values in the index are related to the BNG easting $x$ and northing $y$ by a linear
+map followed by rounding, and the map depends on the orientation.
+
+The equations use the hexagon's side length $s$, which comes from the `size` and `measure` a cell
+is created with (see [Size and measure](#size-and-measure)). Under the default
+`Measure.EDGE_LENGTH`, $s = \text{size}$. Under `Measure.EDGE_TO_EDGE`, `size` is the distance
+between two opposite edges, which is $\sqrt3$ side lengths, so $s = \text{size}/\sqrt3$.
+
+With grid origin $(x_0, y_0) = (875/\sqrt3,\ 700/3)$, the fractional axial coordinates are
+
+$$
+\begin{pmatrix} q_f \\ r_f \end{pmatrix}
+= \frac{1}{3s}
+M
+\begin{pmatrix} x - x_0  \\ y - y_0 \end{pmatrix}
+$$
+
+where
+
+$$
+M_{pointy} = \begin{pmatrix} \sqrt3 & -1 \\ 0 & 2 \end{pmatrix}
+\quad
+M_{flat} = \begin{pmatrix} 2 & 0 \\ -1 & \sqrt3 \end{pmatrix}
+$$
+
+The $M_{flat}$ matrix is $M_{pointy}$ rotated −30° degrees, so the two orientations are
+different lattices that share only the origin.
+
+The cell containing the point is not simply $q_f$ and $r_f$ each rounded to the nearest integer:
+rounding the two axes independently divides the plane into parallelograms, not hexagons. Instead
+the rounding uses a third, redundant coordinate $t = -q - r$, so every cell has $q + r + t = 0$
+(often called "cube" coordinates):
+
+1. Round $q_f, r_f$ and $t_f = -q_f - r_f$ each to the nearest integer.
+2. If the three rounded values sum to zero, that is the cell. Near some cell edges they sum to
+   $\pm 1$ instead, which is not a valid cell.
+3. In that case, distrust the coordinate that rounding changed the most, and rebuild it from the
+   other two. For example, if $|r - r_f|$ is the largest change, set $r = -q - t$.
+
+This gives each point the cell whose centre is nearest, so every cell is exactly a hexagon. Conversion from $q, r$ to a BNG centroid $x, y$ does not require any rounding:
+
+$$
+\begin{pmatrix} x \\ y \end{pmatrix} =
+\begin{pmatrix} x_0 \\ y_0 \end{pmatrix} + 3s M^{-1} \begin{pmatrix} q  \\ r \end{pmatrix}
+$$
+
+$$
+M^{-1}_{pointy} = \frac{1}{2\sqrt3} \begin{pmatrix} 2 & 1 \\ 0 & \sqrt3 \end{pmatrix}
+\quad
+M^{-1}_{flat} = \frac{1}{2\sqrt3} \begin{pmatrix} \sqrt3 & 0 \\ 1 & 2 \end{pmatrix}
+$$
+
+### Size encoding
+
+The cell id has 12 bits for the size (bits 38–49). Storing whole metres directly would only reach
+4,095 m, so the field is instead a tiny binary floating-point number: a 3-bit exponent $e$ (the top
+3 bits) and a 9-bit mantissa $m$ (the bottom 9), so the field's value is $512e + m$. The size it
+holds is
+
+$$
+\text{size} =
+\begin{cases}
+m & e = 0 \\
+(512 + m) \times 2^{e-1} & e = 1, \dots, 7
+\end{cases}
+$$
+
+For $e \ge 1$ the 512 is an implicit leading bit, as in IEEE 754 floats, so the size has 10
+significant binary digits. ($e = 0$ is the subnormal range: there is no implicit leading
+bit). From $e = 1$ onwards, each increment of $e$ doubles both the
+range and the gap between sizes:
+
+| $e$ | Sizes (m) | Step (m) |
+| --- | --- | --- |
+| 0 | 3 – 511 | 1 |
+| 1 | 512 – 1,023 | 1 |
+| 2 | 1,024 – 2,046 | 2 |
+| 3 | 2,048 – 4,092 | 4 |
+| 4 | 4,096 – 8,184 | 8 |
+| 5 | 8,192 – 16,368 | 16 |
+| 6 | 16,384 – 32,736 | 32 |
+| 7 | 32,768 – 65,472 | 64 |
+
+The minimum size is 3 m (6 m for `EDGE_TO_EDGE`, a 3 m side). The field can hold 0–2 m, but
+`encode` rejects them: below a 3 m side, the 19-bit $q$ and $r$ fields can no longer cover the
+whole National Grid.
 
 ### WGS84 → British National Grid needs the OSTN15 grid file
 
