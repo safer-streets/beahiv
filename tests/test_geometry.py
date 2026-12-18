@@ -69,7 +69,7 @@ def test_cell_polygons_matches_scalar_cell_polygon():
 
         assert len(batch_polygons) == len(scalar_polygons)
         for batch_polygon, scalar_polygon in zip(batch_polygons, scalar_polygons, strict=True):
-            assert _vertices(batch_polygon) == pytest.approx(_vertices(scalar_polygon))
+            assert _vertices(batch_polygon) == _vertices(scalar_polygon)
 
 
 def test_cell_polygons_empty_input_returns_empty_list():

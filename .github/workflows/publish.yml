@@ -1,0 +1,30 @@
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      # Publish on any tag starting with a `v`, e.g., v1.2.3
+      - v*
+  # allow the wheel to be built (but not published) on demand
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Publish to PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install prerequisites
+        uses: astral-sh/setup-uv@v10.2.0
+      - name: Install project
+        run: uv sync --all-groups
+      - name: Build wheel
+        run: uv build --wheel
+      - name: Publish package to PyPI
+        if: github.event_name == 'push'
+        run: uv publish

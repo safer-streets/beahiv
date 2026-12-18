@@ -10,11 +10,10 @@ to the numpy-vectorised equivalent in `beahiv.batch`, which remains
 available directly for callers who want an unambiguous vectorised call.
 
 WGS84 is always (lon, lat) -- x then y -- in arguments and results alike, matching shapely,
-GeoJSON and pyproj's `always_xy`. `latlon_to_cell` is the deprecated lat-first spelling.
+GeoJSON and pyproj's `always_xy`.
 """
 
 from typing import TYPE_CHECKING, SupportsIndex, overload
-from warnings import deprecated
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -136,46 +135,6 @@ def lonlat_to_cell(
         lonlat_to_cell_batch(lon, lat, size=size, measure=measure, orientation=orientation),
         lon,
     )
-
-
-@overload
-def latlon_to_cell(
-    lat: float,
-    lon: float,
-    *,
-    size: int,
-    measure: Measure = Measure.EDGE_LENGTH,
-    orientation: Orientation = Orientation.FLAT,
-) -> int: ...
-@overload
-def latlon_to_cell(
-    lat: "pa.Array | pa.ChunkedArray",
-    lon: "pa.Array | pa.ChunkedArray",
-    *,
-    size: int,
-    measure: Measure = Measure.EDGE_LENGTH,
-    orientation: Orientation = Orientation.FLAT,
-) -> "pa.Array": ...
-@overload
-def latlon_to_cell(
-    lat: ArrayLike,
-    lon: ArrayLike,
-    *,
-    size: int,
-    measure: Measure = Measure.EDGE_LENGTH,
-    orientation: Orientation = Orientation.FLAT,
-) -> np.ndarray: ...
-@deprecated("latlon_to_cell(lat, lon, ...) is deprecated; use lonlat_to_cell(lon, lat, ...) -- note the argument order")
-def latlon_to_cell(
-    lat: ArrayLike,
-    lon: ArrayLike,
-    *,
-    size: int,
-    measure: Measure = Measure.EDGE_LENGTH,
-    orientation: Orientation = Orientation.FLAT,
-) -> "int | np.ndarray | pa.Array":
-    """Deprecated: use `lonlat_to_cell(lon, lat, ...)` -- note the swapped argument order."""
-    return lonlat_to_cell(lon, lat, size=size, measure=measure, orientation=orientation)
 
 
 @overload

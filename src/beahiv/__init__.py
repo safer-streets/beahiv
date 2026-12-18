@@ -2,7 +2,7 @@
 equal-area hexagonal grid for EPSG:27700."""
 
 from .cell_id import INVALID_CELL_ID, CellIndex, decode, encode
-from .geo import bng_to_cell, latlon_to_cell, lonlat_to_cell  # ty: ignore[deprecated] -- kept exported until removal
+from .geo import bng_to_cell, lonlat_to_cell
 from .geometry import cell_polygon, cell_polygons, centroid, centroids
 from .hierarchy import get_child, get_children, get_parent, get_parents
 from .measure import Measure
@@ -29,7 +29,6 @@ __all__ = [
     "get_child",
     "get_children",
     "lonlat_to_cell",
-    "latlon_to_cell",
     "centroid",
     "centroids",
     "bng_to_cell",

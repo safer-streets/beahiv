@@ -435,20 +435,18 @@ def test_cell_centre_batch_rejects_mixed_measure():
         )
 
 
-# --- deprecated lat-first spellings ------------------------------------------------------------
+def test_lonlat_to_cell_batch_takes_lons_first():
+    lons, lats = [-0.1278, -3.1883], [51.5074, 55.9533]
+    ids = lonlat_to_cell_batch(lons, lats, size=500, measure=Measure.EDGE_LENGTH)
+    assert ids.tolist() == [
+        lonlat_to_cell(lon, lat, size=500, measure=Measure.EDGE_LENGTH) for lon, lat in zip(lons, lats, strict=True)
+    ]
+    with pytest.raises(ValueError):
+        lonlat_to_cell_batch(lats, lons, size=500, measure=Measure.EDGE_LENGTH)
 
 
-def test_deprecated_latlon_to_cell_batch_warns_and_takes_lats_first():
-    lats, lons = [51.5074, 55.9533], [-0.1278, -3.1883]
-    with pytest.deprecated_call(match="lonlat_to_cell_batch"):
-        old = batch.latlon_to_cell_batch(lats, lons, size=500, measure=Measure.EDGE_LENGTH)  # ty: ignore[deprecated] -- the deprecated call is the point
-    assert np.array_equal(old, lonlat_to_cell_batch(lons, lats, size=500, measure=Measure.EDGE_LENGTH))
-
-
-def test_deprecated_cell_to_latlon_batch_warns_and_returns_lat_first():
-    ids = lonlat_to_cell_batch([-0.1278, -3.1883], [51.5074, 55.9533], size=500, measure=Measure.EDGE_LENGTH)
-    with pytest.deprecated_call(match="cell_to_lonlat_batch"):
-        lat, lon = batch.cell_to_latlon_batch(ids)  # ty: ignore[deprecated] -- the deprecated call is the point
-    new_lon, new_lat = cell_to_lonlat_batch(ids)
-    assert np.array_equal(lat, new_lat)
-    assert np.array_equal(lon, new_lon)
+def test_cell_to_lonlat_batch_returns_lon_first():
+    lons, lats = [-0.1278, -3.1883], [51.5074, 55.9533]
+    lon, lat = cell_to_lonlat_batch(lonlat_to_cell_batch(lons, lats, size=500, measure=Measure.EDGE_LENGTH))
+    assert lon == pytest.approx(lons, abs=0.01)
+    assert lat == pytest.approx(lats, abs=0.01)
