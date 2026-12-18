@@ -7,6 +7,16 @@ Write the entry as part of the change, not after the fact.
 
 <!-- New entries go directly below this line. -->
 
+## README: fix LaTeX rendering on GitHub
+
+- **Why** — the "Technical details" equations rendered wrongly on GitHub.
+- **What** — [README.md](README.md): `$$…$$` blocks → ```` ```math ```` fences, inline `$…$` →
+  `` $`…`$ ``; matrix subscripts as `\text{pointy}`/`\text{flat}`; dropped a duplicated
+  "degrees". Formulas re-checked against `coords.py` and unchanged. Docs only.
+- **Design decisions** — GitHub runs Markdown over `$`-delimited maths first, so `\\` row breaks
+  get collapsed and paired `_` subscripts turn into emphasis; the fenced and backtick forms are
+  passed to MathJax untouched.
+
 ## README: matrix form of the BNG → axial map
 
 - **Why** — the "Technical details" section had a started-but-empty "Indexing" subsection; the

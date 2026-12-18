@@ -799,79 +799,79 @@ Property tests cover:
 
 ### Indexing
 
-The $q, r$ values in the index are related to the BNG easting $x$ and northing $y$ by a linear
+The $`q, r`$ values in the index are related to the BNG easting $`x`$ and northing $`y`$ by a linear
 map followed by rounding, and the map depends on the orientation.
 
-The equations use the hexagon's side length $s$, which comes from the `size` and `measure` a cell
+The equations use the hexagon's side length $`s`$, which comes from the `size` and `measure` a cell
 is created with (see [Size and measure](#size-and-measure)). Under the default
-`Measure.EDGE_LENGTH`, $s = \text{size}$. Under `Measure.EDGE_TO_EDGE`, `size` is the distance
-between two opposite edges, which is $\sqrt3$ side lengths, so $s = \text{size}/\sqrt3$.
+`Measure.EDGE_LENGTH`, $`s = \text{size}`$. Under `Measure.EDGE_TO_EDGE`, `size` is the distance
+between two opposite edges, which is $`\sqrt3`$ side lengths, so $`s = \text{size}/\sqrt3`$.
 
-With grid origin $(x_0, y_0) = (875/\sqrt3,\ 700/3)$, the fractional axial coordinates are
+With grid origin $`(x_0, y_0) = (875/\sqrt3,\ 700/3)`$, the fractional axial coordinates are
 
-$$
+```math
 \begin{pmatrix} q_f \\ r_f \end{pmatrix}
 = \frac{1}{3s}
 M
 \begin{pmatrix} x - x_0  \\ y - y_0 \end{pmatrix}
-$$
+```
 
 where
 
-$$
-M_{pointy} = \begin{pmatrix} \sqrt3 & -1 \\ 0 & 2 \end{pmatrix}
+```math
+M_{\text{pointy}} = \begin{pmatrix} \sqrt3 & -1 \\ 0 & 2 \end{pmatrix}
 \quad
-M_{flat} = \begin{pmatrix} 2 & 0 \\ -1 & \sqrt3 \end{pmatrix}
-$$
+M_{\text{flat}} = \begin{pmatrix} 2 & 0 \\ -1 & \sqrt3 \end{pmatrix}
+```
 
-The $M_{flat}$ matrix is $M_{pointy}$ rotated −30° degrees, so the two orientations are
+The $`M_{\text{flat}}`$ matrix is $`M_{\text{pointy}}`$ rotated −30°, so the two orientations are
 different lattices that share only the origin.
 
-The cell containing the point is not simply $q_f$ and $r_f$ each rounded to the nearest integer:
+The cell containing the point is not simply $`q_f`$ and $`r_f`$ each rounded to the nearest integer:
 rounding the two axes independently divides the plane into parallelograms, not hexagons. Instead
-the rounding uses a third, redundant coordinate $t = -q - r$, so every cell has $q + r + t = 0$
+the rounding uses a third, redundant coordinate $`t = -q - r`$, so every cell has $`q + r + t = 0`$
 (often called "cube" coordinates):
 
-1. Round $q_f, r_f$ and $t_f = -q_f - r_f$ each to the nearest integer.
+1. Round $`q_f, r_f`$ and $`t_f = -q_f - r_f`$ each to the nearest integer.
 2. If the three rounded values sum to zero, that is the cell. Near some cell edges they sum to
-   $\pm 1$ instead, which is not a valid cell.
+   $`\pm 1`$ instead, which is not a valid cell.
 3. In that case, distrust the coordinate that rounding changed the most, and rebuild it from the
-   other two. For example, if $|r - r_f|$ is the largest change, set $r = -q - t$.
+   other two. For example, if $`|r - r_f|`$ is the largest change, set $`r = -q - t`$.
 
-This gives each point the cell whose centre is nearest, so every cell is exactly a hexagon. Conversion from $q, r$ to a BNG centroid $x, y$ does not require any rounding:
+This gives each point the cell whose centre is nearest, so every cell is exactly a hexagon. Conversion from $`q, r`$ to a BNG centroid $`x, y`$ does not require any rounding:
 
-$$
+```math
 \begin{pmatrix} x \\ y \end{pmatrix} =
 \begin{pmatrix} x_0 \\ y_0 \end{pmatrix} + 3s M^{-1} \begin{pmatrix} q  \\ r \end{pmatrix}
-$$
+```
 
-$$
-M^{-1}_{pointy} = \frac{1}{2\sqrt3} \begin{pmatrix} 2 & 1 \\ 0 & \sqrt3 \end{pmatrix}
+```math
+M^{-1}_{\text{pointy}} = \frac{1}{2\sqrt3} \begin{pmatrix} 2 & 1 \\ 0 & \sqrt3 \end{pmatrix}
 \quad
-M^{-1}_{flat} = \frac{1}{2\sqrt3} \begin{pmatrix} \sqrt3 & 0 \\ 1 & 2 \end{pmatrix}
-$$
+M^{-1}_{\text{flat}} = \frac{1}{2\sqrt3} \begin{pmatrix} \sqrt3 & 0 \\ 1 & 2 \end{pmatrix}
+```
 
 ### Size encoding
 
 The cell id has 12 bits for the size (bits 38–49). Storing whole metres directly would only reach
-4,095 m, so the field is instead a tiny binary floating-point number: a 3-bit exponent $e$ (the top
-3 bits) and a 9-bit mantissa $m$ (the bottom 9), so the field's value is $512e + m$. The size it
+4,095 m, so the field is instead a tiny binary floating-point number: a 3-bit exponent $`e`$ (the top
+3 bits) and a 9-bit mantissa $`m`$ (the bottom 9), so the field's value is $`512e + m`$. The size it
 holds is
 
-$$
+```math
 \text{size} =
 \begin{cases}
 m & e = 0 \\
 (512 + m) \times 2^{e-1} & e = 1, \dots, 7
 \end{cases}
-$$
+```
 
-For $e \ge 1$ the 512 is an implicit leading bit, as in IEEE 754 floats, so the size has 10
-significant binary digits. ($e = 0$ is the subnormal range: there is no implicit leading
-bit). From $e = 1$ onwards, each increment of $e$ doubles both the
+For $`e \ge 1`$ the 512 is an implicit leading bit, as in IEEE 754 floats, so the size has 10
+significant binary digits. ($`e = 0`$ is the subnormal range: there is no implicit leading
+bit). From $`e = 1`$ onwards, each increment of $`e`$ doubles both the
 range and the gap between sizes:
 
-| $e$ | Sizes (m) | Step (m) |
+| $`e`$ | Sizes (m) | Step (m) |
 | --- | --- | --- |
 | 0 | 3 – 511 | 1 |
 | 1 | 512 – 1,023 | 1 |
@@ -883,7 +883,7 @@ range and the gap between sizes:
 | 7 | 32,768 – 65,472 | 64 |
 
 The minimum size is 3 m (6 m for `EDGE_TO_EDGE`, a 3 m side). The field can hold 0–2 m, but
-`encode` rejects them: below a 3 m side, the 19-bit $q$ and $r$ fields can no longer cover the
+`encode` rejects them: below a 3 m side, the 19-bit $`q`$ and $`r`$ fields can no longer cover the
 whole National Grid.
 
 ### WGS84 → British National Grid needs the OSTN15 grid file
